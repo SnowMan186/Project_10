@@ -1,22 +1,68 @@
-from flask import Flask, render_template, request
+"""
+Простой HTTP-сервер для отображения страницы contacts.html
+Использует только встроенные библиотеки Python
+"""
 
-app = Flask(__name__)
+import http.server
+import socketserver
+import os
+from urllib.parse import urlparse
 
-@app.route('/')
-def index():
-    return 'Привет, мир!'
+PORT = 8000
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-@app.route('/contacts', methods=['GET'])
-def contacts():
-    with open('templates/contacts.html', encoding='utf-8') as f:
-        page_html = f.read()
-    return page_html, {'Content-Type': 'text/html'}
 
-@app.route('/submit', methods=['POST'])
-def submit():
-    data = request.form.to_dict()
-    print(data)
-    return 'Данные успешно отправлены'
+class CustomHandler(http.server.SimpleHTTPRequestHandler):
+    """
+    Кастомный обработчик запросов
+    """
+
+    def __init__(self, *args, **kwargs):
+        # Устанавливаем базовую директорию для сервера
+        super().__init__(*args, directory=BASE_DIR, **kwargs)
+
+    def do_GET(self):
+        """
+        Обработка GET-запросов
+        """
+        # Парсим URL
+        parsed_path = urlparse(self.path)
+        path = parsed_path.path
+
+        # Главная страница - показываем contacts.html
+        if path == '/' or path == '':
+            self.path = '/contacts.html'
+
+        # Вызываем стандартный обработчик
+        return http.server.SimpleHTTPRequestHandler.do_GET(self)
+
+    def log_message(self, format, *args):
+        """
+        Переопределяем логирование для более читаемого вывода
+        """
+        print(f"[{self.log_date_time_string()}] {format % args}")
+
+
+def run_server():
+    """
+    Запуск HTTP-сервера
+    """
+    # Меняем рабочую директорию на директорию скрипта
+    os.chdir(BASE_DIR)
+
+    with socketserver.TCPServer(("", PORT), CustomHandler) as httpd:
+        print("=" * 60)
+        print(f"Сервер запущен на http://127.0.0.1:{PORT}")
+        print(f"Откройте браузер и перейдите по адресу: http://127.0.0.1:{PORT}")
+        print(f"Для остановки сервера нажмите Ctrl+C")
+        print("=" * 60)
+
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\n\nСервер остановлен.")
+            httpd.shutdown()
+
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    run_server()
